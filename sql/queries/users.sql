@@ -1,7 +1,17 @@
 -- name: CreateUser :one
-INSERT INTO users (id, created_at, updated_at, email)
-VALUES (gen_random_uuid(), now(), now(), $1)
+INSERT INTO users (
+        id,
+        created_at,
+        updated_at,
+        email,
+        hashed_password
+    )
+VALUES (gen_random_uuid(), now(), now(), $1, $2)
 RETURNING *;
 -- name: ResetUsers :exec
 DELETE FROM users
 WHERE 1 = 1;
+-- name: GetUser :one
+SELECT *
+FROM users
+WHERE users.email = $1;
