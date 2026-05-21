@@ -17,6 +17,7 @@ import (
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	db             *database.Queries
+	jwtSecret      string
 }
 
 type User struct {
@@ -46,6 +47,7 @@ func main() {
 	apiCfg := &apiConfig{
 		db:             database.New(db),
 		fileserverHits: atomic.Int32{},
+		jwtSecret:      os.Getenv("SECRET"),
 	}
 
 	mux := http.NewServeMux()
@@ -59,7 +61,7 @@ func main() {
 
 	mux.HandleFunc("GET /api/healthz", handlerReadiness)
 
-	mux.HandleFunc("POST /api/chirps", apiCfg.handlerChirpCreate)
+	mux.HandleFunc("POST /api/chirps", apiCfg.middlewareAuthentication(apiCfg.handlerChirpCreate))
 	mux.HandleFunc("GET /api/chirps", apiCfg.handlerChirpGetAll)
 	mux.HandleFunc("GET /api/chirps/{chirpID}", apiCfg.handlerChirpGetOne)
 

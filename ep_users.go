@@ -5,6 +5,9 @@ import (
 	"chirpy/internal/database"
 	"encoding/json"
 	"net/http"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 const failedLogin = "Incorrect username or password"
@@ -55,8 +58,17 @@ func (cfg *apiConfig) handlerUserCreate(w http.ResponseWriter, r *http.Request) 
 
 func (cfg *apiConfig) handlerUserLogin(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		Email            string `json:"email"`
+		Password         string `json:"password"`
+		ExpiresInSeconds int    `json:"expires_in_seconds,omitempty"`
+	}
+
+	type returnVals struct {
+		ID        uuid.UUID `json:"id"`
+		CreatedAt time.Time `json:"created_at"`
+		UpdatedAt time.Time `json:"updated_at"`
+		Email     string    `json:"email"`
+		Token     string    `json:"token,omitempty"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -76,18 +88,30 @@ func (cfg *apiConfig) handlerUserLogin(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, http.StatusUnauthorized, failedLogin, err)
 		return
 	}
-	user := User{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
+
+	// Setting expiration to 1hr if unset or >1hr
+	if params.ExpiresInSeconds <= 0 || params.ExpiresInSeconds > (60*60) {
+		params.ExpiresInSeconds = 3600
 	}
-	returnVals, err := json.Marshal(&user)
+
+	jwt, err := auth.MakeJWT(dbUser.ID, cfg.jwtSecret, time.Duration(params.ExpiresInSeconds)*time.Second)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", err)
 		return
 	}
+	jsonData, err := json.Marshal(&returnVals{
+		ID:        dbUser.ID,
+		CreatedAt: dbUser.CreatedAt,
+		UpdatedAt: dbUser.UpdatedAt,
+		Email:     dbUser.Email,
+		Token:     jwt,
+	})
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", err)
+		return
+	}
+
 	w.WriteHeader(http.StatusOK)
-	w.Write(returnVals)
+	w.Write(jsonData)
 
 }

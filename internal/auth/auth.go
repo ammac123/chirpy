@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"fmt"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alexedwards/argon2id"
@@ -40,4 +43,13 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 		return uuid.UUID{}, err
 	}
 	return uuid.Parse(userID)
+}
+
+func GetBearerToken(headers http.Header) (string, error) {
+	bearerToken := headers.Get("Authorization")
+	if !strings.HasPrefix(bearerToken, "Bearer ") {
+		return "", fmt.Errorf("Invalid auth token")
+	}
+	tokenString := strings.TrimPrefix(bearerToken, "Bearer ")
+	return tokenString, nil
 }
