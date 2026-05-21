@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (cfg *apiConfig) handlerChirp(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerChirpCreate(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
 		Body   string    `json:"body"`
 		UserID uuid.UUID `json:"user_id"`
@@ -65,4 +65,57 @@ func profanityFilter(r string) string {
 		}
 	}
 	return strings.Join(body, " ")
+}
+
+func (cfg *apiConfig) handlerChirpGetAll(w http.ResponseWriter, r *http.Request) {
+	dbChirps, err := cfg.db.GetAllChirps(r.Context())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Could not retreive chirps", err)
+		return
+	}
+	chirps := []Chirp{}
+	for _, row := range dbChirps {
+		chirps = append(chirps, Chirp{
+			ID:        row.ID,
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+			Body:      row.Body,
+			UserID:    row.UserID,
+		})
+	}
+	returnVals, err := json.Marshal(&chirps)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Internal error", err)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	w.Write(returnVals)
+}
+
+func (cfg *apiConfig) handlerChirpGetOne(w http.ResponseWriter, r *http.Request) {
+
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "invalid request", err)
+		return
+	}
+	dbChirp, err := cfg.db.GetChirp(r.Context(), chirpID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	chirp := Chirp{
+		ID:        dbChirp.ID,
+		CreatedAt: dbChirp.CreatedAt,
+		UpdatedAt: dbChirp.UpdatedAt,
+		Body:      dbChirp.Body,
+		UserID:    dbChirp.UserID,
+	}
+	returnVals, err := json.Marshal(&chirp)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "bad chirp", err)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	w.Write(returnVals)
 }
