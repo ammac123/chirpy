@@ -118,3 +118,30 @@ func (cfg *apiConfig) handlerChirpGetOne(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusOK)
 	w.Write(returnVals)
 }
+
+func (cfg *apiConfig) handleChirpDelete(w http.ResponseWriter, r *http.Request, user uuid.UUID) {
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	chirp, err := cfg.db.GetChirp(r.Context(), chirpID)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if chirp.UserID != user {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	_, err = cfg.db.DeleteChirp(r.Context(), database.DeleteChirpParams{
+		ID:     chirpID,
+		UserID: user,
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+
+}
