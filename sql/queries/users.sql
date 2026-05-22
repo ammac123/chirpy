@@ -15,9 +15,17 @@ WHERE 1 = 1;
 SELECT *
 FROM users
 WHERE users.email = $1;
+-- name: GetUserByID :one
+SELECT *
+FROM users
+WHERE users.id = $1;
 -- name: UpdateUser :exec
 UPDATE users
 SET email = $2,
     hashed_password = $3,
     updated_at = NOW()
+WHERE id = $1;
+-- name: UpgradeUserChirpyRed :exec
+UPDATE users
+SET is_chirpy_red = TRUE
 WHERE id = $1;

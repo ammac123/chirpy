@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/google/uuid"
@@ -67,7 +68,26 @@ func profanityFilter(r string) string {
 }
 
 func (cfg *apiConfig) handlerChirpGetAll(w http.ResponseWriter, r *http.Request) {
-	dbChirps, err := cfg.db.GetAllChirps(r.Context())
+	queryParams := &struct {
+		AuthorIDVal string
+		SortVal     string
+	}{
+		AuthorIDVal: r.URL.Query().Get("author_id"),
+		SortVal:     "asc",
+	}
+	if r.URL.Query().Get("sort") == "desc" {
+		queryParams.SortVal = "desc"
+	}
+
+	var authorUUID uuid.NullUUID
+	authorId, err := uuid.Parse(queryParams.AuthorIDVal)
+	if err != nil {
+		authorUUID = uuid.NullUUID{UUID: uuid.Nil, Valid: false}
+	} else {
+		authorUUID = uuid.NullUUID{UUID: authorId, Valid: true}
+	}
+
+	dbChirps, err := cfg.db.GetAllChirps(r.Context(), authorUUID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Could not retreive chirps", err)
 		return
@@ -81,6 +101,9 @@ func (cfg *apiConfig) handlerChirpGetAll(w http.ResponseWriter, r *http.Request)
 			Body:      row.Body,
 			UserID:    row.UserID,
 		})
+	}
+	if queryParams.SortVal == "desc" {
+		sort.Slice(chirps, func(i, j int) bool { return chirps[i].CreatedAt.After(chirps[j].CreatedAt) })
 	}
 	returnVals, err := json.Marshal(&chirps)
 	if err != nil {
@@ -119,7 +142,7 @@ func (cfg *apiConfig) handlerChirpGetOne(w http.ResponseWriter, r *http.Request)
 	w.Write(returnVals)
 }
 
-func (cfg *apiConfig) handleChirpDelete(w http.ResponseWriter, r *http.Request, user uuid.UUID) {
+func (cfg *apiConfig) handlerChirpDelete(w http.ResponseWriter, r *http.Request, user uuid.UUID) {
 	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
@@ -134,7 +157,7 @@ func (cfg *apiConfig) handleChirpDelete(w http.ResponseWriter, r *http.Request, 
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
-	_, err = cfg.db.DeleteChirp(r.Context(), database.DeleteChirpParams{
+	err = cfg.db.DeleteChirp(r.Context(), database.DeleteChirpParams{
 		ID:     chirpID,
 		UserID: user,
 	})

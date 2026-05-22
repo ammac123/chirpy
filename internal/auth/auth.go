@@ -61,3 +61,12 @@ func MakeRefreshToken() string {
 	rand.Read(rawToken)
 	return hex.EncodeToString(rawToken)
 }
+
+func GetAPIKey(headers http.Header) (string, error) {
+	apiKey := headers.Get("Authorization")
+	if !strings.HasPrefix(apiKey, "ApiKey ") {
+		return "", fmt.Errorf("Invalid api key")
+	}
+	keyString := strings.TrimPrefix(apiKey, "ApiKey ")
+	return keyString, nil
+}

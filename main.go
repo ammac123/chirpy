@@ -20,13 +20,15 @@ type apiConfig struct {
 	fileserverHits atomic.Int32
 	db             *database.Queries
 	jwtSecret      string
+	polkaKey       string
 }
 
 type User struct {
-	ID        uuid.UUID `json:"id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Email     string    `json:"email"`
+	ID          uuid.UUID `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	Email       string    `json:"email"`
+	IsChirpyRed bool      `json:"is_chirpy_red"`
 }
 
 type Chirp struct {
@@ -50,6 +52,7 @@ func main() {
 		db:             database.New(db),
 		fileserverHits: atomic.Int32{},
 		jwtSecret:      os.Getenv("SECRET"),
+		polkaKey:       os.Getenv("POLKA"),
 	}
 
 	mux := http.NewServeMux()
@@ -67,10 +70,12 @@ func main() {
 	mux.HandleFunc("POST /api/chirps", apiCfg.middlewareAuthentication(apiCfg.handlerChirpCreate))
 	mux.HandleFunc("GET /api/chirps", apiCfg.handlerChirpGetAll)
 	mux.HandleFunc("GET /api/chirps/{chirpID}", apiCfg.handlerChirpGetOne)
-	mux.HandleFunc("DELETE /api/chirps/{chirpID}", apiCfg.middlewareAuthentication(apiCfg.handleChirpDelete))
+	mux.HandleFunc("DELETE /api/chirps/{chirpID}", apiCfg.middlewareAuthentication(apiCfg.handlerChirpDelete))
 
-	mux.HandleFunc("POST /api/refresh", apiCfg.handleTokenRefresh)
-	mux.HandleFunc("POST /api/revoke", apiCfg.handleTokenRevoke)
+	mux.HandleFunc("POST /api/refresh", apiCfg.handlerTokenRefresh)
+	mux.HandleFunc("POST /api/revoke", apiCfg.handlerTokenRevoke)
+
+	mux.HandleFunc("POST /api/polka/webhooks", apiCfg.middlewareAPIAuthentication(apiCfg.handlerUserUpgrade))
 
 	server := &http.Server{
 		Addr:    ":" + port,

@@ -5,7 +5,6 @@ import (
 	"chirpy/internal/database"
 	"encoding/json"
 	"net/http"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -41,10 +40,11 @@ func (cfg *apiConfig) handlerUserCreate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	user := User{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
+		ID:          dbUser.ID,
+		CreatedAt:   dbUser.CreatedAt,
+		UpdatedAt:   dbUser.UpdatedAt,
+		Email:       dbUser.Email,
+		IsChirpyRed: dbUser.IsChirpyRed.Bool,
 	}
 	returnVals, err := json.Marshal(&user)
 	if err != nil {
@@ -60,12 +60,6 @@ func (cfg *apiConfig) handlerUserUpdate(w http.ResponseWriter, r *http.Request, 
 	type parameters struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
-	}
-	type returnValues struct {
-		ID        uuid.UUID `json:"id"`
-		CreatedAt time.Time `json:"created_at"`
-		UpdatedAt time.Time `json:"updated_at"`
-		Email     string    `json:"email"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -96,11 +90,12 @@ func (cfg *apiConfig) handlerUserUpdate(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	returnVals, err := json.Marshal(&returnValues{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
+	returnVals, err := json.Marshal(&User{
+		ID:          dbUser.ID,
+		CreatedAt:   dbUser.CreatedAt,
+		UpdatedAt:   dbUser.UpdatedAt,
+		Email:       dbUser.Email,
+		IsChirpyRed: dbUser.IsChirpyRed.Bool,
 	})
 	if err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -109,5 +104,40 @@ func (cfg *apiConfig) handlerUserUpdate(w http.ResponseWriter, r *http.Request, 
 
 	w.WriteHeader(http.StatusOK)
 	w.Write(returnVals)
+
+}
+
+func (cfg *apiConfig) handlerUserUpgrade(w http.ResponseWriter, r *http.Request) {
+	type parameters struct {
+		Event string `json:"event"`
+		Data  struct {
+			UserID string `json:"user_id"`
+		} `json:"data"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	params := parameters{}
+	err := decoder.Decode(&params)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if params.Event != "user.upgraded" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	userID, err := uuid.Parse(params.Data.UserID)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	err = cfg.db.UpgradeUserChirpyRed(r.Context(), userID)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 
 }

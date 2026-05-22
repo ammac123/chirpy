@@ -25,3 +25,14 @@ func (cfg *apiConfig) getUserId(r *http.Request) (uuid.UUID, error) {
 	}
 	return auth.ValidateJWT(token, cfg.jwtSecret)
 }
+
+func (cfg *apiConfig) middlewareAPIAuthentication(f func(w http.ResponseWriter, r *http.Request)) http.HandlerFunc {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		apiKey, err := auth.GetAPIKey(r.Header)
+		if err != nil || apiKey != cfg.polkaKey {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		f(w, r)
+	})
+}
